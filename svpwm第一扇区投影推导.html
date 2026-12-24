@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVPWM 第一扇区局部矢量投影与代数推导仿真器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #080a10;
+        }
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col">
+
+    <!-- 顶部状态栏 -->
+    <header class="border-b border-gray-800 bg-gray-950 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-cyan-600 text-white p-2.5 rounded-xl shadow-lg shadow-cyan-500/20">
+                <i class="fa-solid fa-calculator text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-wider text-cyan-400">ZDHR FOC MATHEMATICS</h1>
+                <p class="text-xs text-gray-500">SVPWM 第一扇区 (Sector 1) 局部矢量投影与代数求解重整器</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-xs px-2.5 py-1 bg-gray-900 text-gray-400 rounded-lg border border-gray-800">Sector 1 Vector Math</span>
+            <span class="text-xs px-2.5 py-1 bg-cyan-950/40 text-cyan-400 rounded-lg border border-cyan-900/40">SVPWM V3.0</span>
+        </div>
+    </header>
+
+    <!-- 主交互主控台 -->
+    <main class="flex-1 p-6 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
+        
+        <!-- 左侧：参数调制与分步公式推导（占5列） -->
+        <section class="xl:col-span-5 flex flex-col gap-6">
+            
+            <!-- 分步式教学控制器 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl">
+                <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-list-ol text-cyan-500"></i> 分步式代数推导流程
+                </h2>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="stepBtn1" class="px-3 py-2 text-xs font-bold rounded-lg border transition-all active:scale-95 bg-cyan-950/40 text-cyan-400 border-cyan-800/80">
+                        1. 基础矢投影
+                    </button>
+                    <button id="stepBtn2" class="px-3 py-2 text-xs font-bold rounded-lg border transition-all active:scale-95 bg-gray-950 text-gray-500 border-gray-800 hover:text-gray-300">
+                        2. 伏秒方程入
+                    </button>
+                    <button id="stepBtn3" class="px-3 py-2 text-xs font-bold rounded-lg border transition-all active:scale-95 bg-gray-950 text-gray-500 border-gray-800 hover:text-gray-300">
+                        3. 方程组联立
+                    </button>
+                </div>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-cyan-500"></i> 第一扇区电压调节 (0° ~ 60°)
+                    </h2>
+                </div>
+
+                <!-- 滑动调节组 -->
+                <div class="p-4 bg-gray-950/50 rounded-xl border border-gray-800 flex flex-col gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>目标电压角度 θ (限制在 Sector 1 内部)</span>
+                            <span class="font-mono text-cyan-400" id="angleVal">45°</span>
+                        </div>
+                        <input type="range" id="inputAngle" min="0" max="60" value="45" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-cyan-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>目标电压幅值 V<sub>ref</sub></span>
+                            <span class="font-mono text-cyan-400" id="magVal">20000</span>
+                        </div>
+                        <input type="range" id="inputMag" min="0" max="25000" value="20000" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-cyan-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>周期重装载值 T<sub>s</sub> (时钟计数)</span>
+                            <span class="font-mono text-cyan-400" id="reloadVal">10000</span>
+                        </div>
+                        <input type="range" id="inputReload" min="5000" max="15000" value="10000" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-cyan-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 动态数学公式黑板 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl flex-1 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chalkboard text-cyan-500"></i> 实时公式计算看板
+                    </h2>
+
+                    <!-- 步骤一公式 -->
+                    <div id="equationStep1" class="space-y-3">
+                        <h3 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1 flex justify-between">
+                            <span>1. 基本电压矢量投影计算</span>
+                            <span class="text-[10px] text-gray-500 font-mono">|U4| = |U6| = 1</span>
+                        </h3>
+                        <div class="p-3 bg-gray-950/60 rounded-xl border border-gray-800 text-xs space-y-2 font-mono">
+                            <p class="text-gray-400">● 矢量 U<sub>4</sub> (0°方向) 在静止轴上的投影：</p>
+                            <div class="flex justify-between pl-4">
+                                <span class="math-font text-gray-300">U<sub>4α</sub> = cos(0°) = 1.00</span>
+                                <span class="math-font text-gray-300">U<sub>4β</sub> = sin(0°) = 0.00</span>
+                            </div>
+                            <p class="text-gray-400 pt-1">● 矢量 U<sub>6</sub> (60°方向) 在静止轴上的投影：</p>
+                            <div class="flex justify-between pl-4">
+                                <span class="math-font text-gray-300">U<sub>6α</sub> = cos(60°) = 0.50</span>
+                                <span class="math-font text-gray-300">U<sub>6β</sub> = sin(60°) ≈ 0.866</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤二公式 -->
+                    <div id="equationStep2" class="space-y-3 hidden">
+                        <h3 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1 flex justify-between">
+                            <span>2. 代入伏秒平衡方程</span>
+                            <span class="text-[10px] text-gray-500 font-mono">V = (tx/Ts)*U4 + (ty/Ts)*U6</span>
+                        </h3>
+                        <div class="p-3 bg-gray-950/60 rounded-xl border border-gray-800 text-xs space-y-3 font-mono">
+                            <div>
+                                <p class="text-gray-500 mb-1">● α轴方向投影方程：</p>
+                                <div class="bg-gray-950 p-2 rounded text-center math-font text-gray-200">
+                                    V<sub>α</sub> = (t<sub>x</sub>/T<sub>s</sub>) × 1.0 + (t<sub>y</sub>/T<sub>s</sub>) × 0.5
+                                </div>
+                                <div class="text-right text-[10px] text-cyan-400 mt-1" id="valAlphaEq">
+                                    0.0 = (0 / 10000) × 1 + (0 / 10000) × 0.5
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 mb-1">● β轴方向投影方程 (由于 U<sub>4β</sub> = 0)：</p>
+                                <div class="bg-gray-950 p-2 rounded text-center math-font text-gray-200">
+                                    V<sub>β</sub> = (t<sub>y</sub>/T<sub>s</sub>) × (√3/2)
+                                </div>
+                                <div class="text-right text-[10px] text-cyan-400 mt-1" id="valBetaEq">
+                                    0.0 = (0 / 10000) × 0.866
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤三公式 -->
+                    <div id="equationStep3" class="space-y-3 hidden">
+                        <h3 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1 flex justify-between">
+                            <span>3. 联立消元求解作用时间</span>
+                            <span class="text-[10px] text-gray-500 font-mono">Analytical Solution</span>
+                        </h3>
+                        <div class="p-3 bg-gray-950/60 rounded-xl border border-gray-800 text-xs space-y-3 font-mono">
+                            <div>
+                                <p class="text-gray-500 mb-1">● 优先通过 V<sub>β</sub> 解出后行矢量作用时间 t<sub>y</sub>：</p>
+                                <div class="bg-gray-950 p-2 rounded text-center math-font text-gray-200">
+                                    t<sub>y</sub> = (2/√3) × V<sub>β</sub> × T<sub>s</sub>
+                                </div>
+                                <div class="text-right text-[10px] text-cyan-400 mt-1" id="calcTyEq">
+                                    0 = 1.1547 × 0 × 10000
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 mb-1">● 将 t<sub>y</sub> 代回 α 轴方程，解出先行矢量时间 t<sub>x</sub>：</p>
+                                <div class="bg-gray-950 p-2 rounded text-center math-font text-gray-200">
+                                    t<sub>x</sub> = (V<sub>α</sub> - (1/√3) × V<sub>β</sub>) × T<sub>s</sub>
+                                </div>
+                                <div class="text-right text-[10px] text-cyan-400 mt-1" id="calcTxEq">
+                                    0 = (0 - 0.5774 × 0) × 10000
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 底部高亮标注 -->
+                <div class="mt-4 p-3 bg-gray-950 rounded-xl border border-gray-800 text-xs text-center text-gray-400 leading-relaxed">
+                    在第一扇区，<span class="text-cyan-400">β轴电压 V<sub>β</sub> 仅受 t<sub>y</sub> (U6) 影响</span>，而 <span class="text-cyan-400">α轴电压 V<sub>α</sub> 受到 t<sub>x</sub> (U4) 和 t<sub>y</sub> (U6) 的共同支配</span>。
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 右侧：图形画板与时间切片（占7列） -->
+        <section class="xl:col-span-7 flex flex-col gap-6">
+            
+            <!-- 2D 矢量投影矢量图形画布 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-circle-dot text-cyan-500"></i> 1 扇区局部投影矢量几何图板
+                    </h2>
+                    <div class="flex items-center gap-4 text-[10px] font-mono">
+                        <span class="flex items-center gap-1 text-cyan-400"><i class="fa-solid fa-circle text-[6px]"></i> U4 (0°)</span>
+                        <span class="flex items-center gap-1 text-fuchsia-400"><i class="fa-solid fa-circle text-[6px]"></i> U6 (60°)</span>
+                        <span class="flex items-center gap-1 text-emerald-400"><i class="fa-solid fa-circle text-[6px]"></i> Vref</span>
+                    </div>
+                </div>
+                <div class="w-full flex justify-center bg-gray-950 rounded-2xl border border-gray-800 overflow-hidden relative">
+                    <canvas id="canvasVector" class="max-w-full" width="550" height="420"></canvas>
+                </div>
+            </div>
+
+            <!-- 数据监测 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-cyan-500"></i> 物理坐标值与作用时间对照监视
+                    </h2>
+                    <span class="text-[10px] text-gray-500 font-mono">Sector 1 Crossover Results</span>
+                </div>
+                
+                <div class="grid grid-cols-4 gap-3">
+                    <div class="p-3 bg-gray-950/80 rounded-xl border border-gray-850 flex flex-col items-center">
+                        <span class="text-[10px] text-gray-400 font-semibold mb-1">V<sub>α</sub> (直角分量)</span>
+                        <span class="text-base font-bold font-mono text-gray-100" id="dataValAlpha">0</span>
+                    </div>
+                    <div class="p-3 bg-gray-950/80 rounded-xl border border-gray-850 flex flex-col items-center">
+                        <span class="text-[10px] text-gray-400 font-semibold mb-1">V<sub>β</sub> (直角分量)</span>
+                        <span class="text-base font-bold font-mono text-gray-100" id="dataValBeta">0</span>
+                    </div>
+                    <div class="p-3 bg-gray-950/80 rounded-xl border border-cyan-950/50 flex flex-col items-center">
+                        <span class="text-[10px] text-cyan-400 font-semibold mb-1">t<sub>x</sub> (U4 计数)</span>
+                        <span class="text-base font-bold font-mono text-cyan-100" id="dataTx">0</span>
+                    </div>
+                    <div class="p-3 bg-gray-950/80 rounded-xl border border-fuchsia-950/50 flex flex-col items-center">
+                        <span class="text-[10px] text-fuchsia-400 font-semibold mb-1">t<sub>y</sub> (U6 计数)</span>
+                        <span class="text-base font-bold font-mono text-fuchsia-100" id="dataTy">0</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 底部标识页脚 -->
+    <footer class="border-t border-gray-800 bg-gray-950 py-3 text-center text-[11px] text-gray-600">
+        ZDHR 636 ZDHR Co,.LTD. All rights reserved. 2026-06-22
+    </footer>
+
+    <!-- JS控制核心逻辑 -->
+    <script>
+        // DOM元素抓取
+        const canvasVector = document.getElementById('canvasVector');
+        const ctxVector = canvasVector.getContext('2d');
+
+        const inputAngle = document.getElementById('inputAngle');
+        const inputMag = document.getElementById('inputMag');
+        const inputReload = document.getElementById('inputReload');
+
+        const angleVal = document.getElementById('angleVal');
+        const magVal = document.getElementById('magVal');
+        const reloadVal = document.getElementById('reloadVal');
+
+        const stepBtn1 = document.getElementById('stepBtn1');
+        const stepBtn2 = document.getElementById('stepBtn2');
+        const stepBtn3 = document.getElementById('stepBtn3');
+
+        const equationStep1 = document.getElementById('equationStep1');
+        const equationStep2 = document.getElementById('equationStep2');
+        const equationStep3 = document.getElementById('equationStep3');
+
+        const valAlphaEq = document.getElementById('valAlphaEq');
+        const valBetaEq = document.getElementById('valBetaEq');
+        const calcTyEq = document.getElementById('calcTyEq');
+        const calcTxEq = document.getElementById('calcTxEq');
+
+        const dataValAlpha = document.getElementById('dataValAlpha');
+        const dataValBeta = document.getElementById('dataValBeta');
+        const dataTx = document.getElementById('dataTx');
+        const dataTy = document.getElementById('dataTy');
+
+        // 推导步骤状态 (1, 2, 3)
+        let currentStep = 1;
+
+        // 系统运行参数
+        let theta = 45; // 角度限制在 0 ~ 60°
+        let M = 20000;  // Q15参考幅值
+        let Ts = 10000; // 调制周期
+
+        // 核心数学计算物理量
+        let v_alpha = 0, v_beta = 0;
+        let tx = 0, ty = 0;
+
+        function updateMath() {
+            // 1. 直角坐标计算 (由极坐标转换，模拟真实的 FOC 直角输入)
+            const rad = (theta * Math.PI) / 180;
+            v_alpha = Math.round(M * Math.cos(rad));
+            v_beta = Math.round(M * Math.sin(rad));
+
+            // 2. 局部方程组求解 (Sector 1 特有伏秒代数解)
+            // 根据推导公式：
+            // ty = (2/√3) * V_beta * Ts = (2/√3) * (M*sinθ / 32768) * Ts
+            // 在 Q15 中利用 2/√3 ≈ 1.1547 进行无缝标定计算
+            const factor_ty = 1.1547;
+            const factor_tx = 0.57735; // 1/√3
+
+            ty = Math.round(factor_ty * (v_beta / 32768) * Ts);
+            tx = Math.round(((v_alpha - factor_tx * v_beta) / 32768) * Ts);
+
+            // 边界限幅保护
+            ty = Math.max(0, ty);
+            tx = Math.max(0, tx);
+
+            // 更新UI看板数字
+            updateUI();
+            drawVectorCanvas();
+        }
+
+        function updateUI() {
+            angleVal.textContent = theta + '°';
+            magVal.textContent = M;
+            reloadVal.textContent = Ts;
+
+            dataValAlpha.textContent = v_alpha;
+            dataValBeta.textContent = v_beta;
+            dataTx.textContent = tx;
+            dataTy.textContent = ty;
+
+            // 归一化后浮点表现，用于公式计算器展示
+            const v_alpha_f = (v_alpha / 32768).toFixed(4);
+            const v_beta_f = (v_beta / 32768).toFixed(4);
+
+            // 动态填充步骤2的代数验证
+            valAlphaEq.textContent = `${v_alpha_f} = (${tx} / ${Ts}) × 1.0 + (${ty} / ${Ts}) × 0.5`;
+            valBetaEq.textContent = `${v_beta_f} = (${ty} / ${Ts}) × 0.8660`;
+
+            // 动态填充步骤3的代数验证
+            calcTyEq.textContent = `${ty} = 1.1547 × ${v_beta_f} × ${Ts}`;
+            calcTxEq.textContent = `${tx} = (${v_alpha_f} - 0.5774 × ${v_beta_f}) × ${Ts}`;
+        }
+
+        // 绘制矢量投影主画布
+        function drawVectorCanvas() {
+            const width = canvasVector.width;
+            const height = canvasVector.height;
+            const centerX = 80; // 局部坐标系，左下角为原点
+            const centerY = height - 80;
+
+            const maxRadius = 320; 
+            const scale = maxRadius / 32768; // 像素缩放比
+
+            ctxVector.clearRect(0, 0, width, height);
+
+            // 1. 绘制静止坐标系坐标轴 (α-β)
+            ctxVector.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            ctxVector.lineWidth = 1.5;
+            // α轴
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX - 30, centerY);
+            ctxVector.lineTo(width - 40, centerY);
+            ctxVector.stroke();
+            // β轴
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY + 30);
+            ctxVector.lineTo(centerX, 40);
+            ctxVector.stroke();
+
+            // 标注轴名
+            ctxVector.fillStyle = 'rgba(148, 163, 184, 0.6)';
+            ctxVector.font = '12px JetBrains Mono';
+            ctxVector.fillText('α轴', width - 30, centerY + 4);
+            ctxVector.fillText('β轴', centerX - 4, 30);
+
+            // 2. 绘制 60 度扇区分界辅助线
+            ctxVector.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+            ctxVector.lineWidth = 1;
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY);
+            ctxVector.lineTo(centerX + maxRadius * Math.cos(Math.PI / 3), centerY - maxRadius * Math.sin(Math.PI / 3));
+            ctxVector.stroke();
+
+            // 3. 绘制基本非零矢量 U4(0°) 和 U6(60°)
+            const U4_X = centerX + maxRadius;
+            const U4_Y = centerY;
+            const U6_X = centerX + maxRadius * Math.cos(Math.PI / 3);
+            const U6_Y = centerY - maxRadius * Math.sin(Math.PI / 3);
+
+            // 绘制 U4
+            ctxVector.strokeStyle = currentStep === 1 ? '#06b6d4' : 'rgba(6, 182, 212, 0.3)';
+            ctxVector.lineWidth = 2.5;
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY);
+            ctxVector.lineTo(U4_X, U4_Y);
+            ctxVector.stroke();
+            drawArrowhead(ctxVector, centerX, centerY, U4_X, U4_Y, 6, currentStep === 1 ? '#06b6d4' : 'rgba(6, 182, 212, 0.3)');
+            
+            ctxVector.fillStyle = currentStep === 1 ? '#06b6d4' : 'rgba(6, 182, 212, 0.4)';
+            ctxVector.font = 'bold 11px JetBrains Mono';
+            ctxVector.fillText('U4 (100) [0°]', U4_X + 5, U4_Y + 15);
+
+            // 绘制 U6
+            ctxVector.strokeStyle = currentStep === 1 ? '#d946ef' : 'rgba(217, 70, 239, 0.3)';
+            ctxVector.lineWidth = 2.5;
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY);
+            ctxVector.lineTo(U6_X, U6_Y);
+            ctxVector.stroke();
+            drawArrowhead(ctxVector, centerX, centerY, U6_X, U6_Y, 6, currentStep === 1 ? '#d946ef' : 'rgba(217, 70, 239, 0.3)');
+
+            ctxVector.fillStyle = currentStep === 1 ? '#d946ef' : 'rgba(217, 70, 239, 0.4)';
+            ctxVector.fillText('U6 (110) [60°]', U6_X - 25, U6_Y - 10);
+
+            // 4. 根据当前步数高亮不同的投影逻辑
+            if (currentStep === 1) {
+                // 第一步：绘制基本矢量的投影
+                // U4投影 (直接落在 α 轴端点)
+                ctxVector.fillStyle = '#06b6d4';
+                ctxVector.beginPath();
+                ctxVector.arc(U4_X, U4_Y, 4, 0, 2 * Math.PI);
+                ctxVector.fill();
+
+                // U6 投影向 α 轴 (U6_alpha = 0.5)
+                const U6_projX = centerX + maxRadius * 0.5;
+                ctxVector.strokeStyle = 'rgba(217, 70, 239, 0.4)';
+                ctxVector.setLineDash([3, 3]);
+                ctxVector.beginPath();
+                ctxVector.moveTo(U6_X, U6_Y);
+                ctxVector.lineTo(U6_projX, centerY);
+                ctxVector.stroke();
+                ctxVector.setLineDash([]);
+
+                ctxVector.fillStyle = '#d946ef';
+                ctxVector.beginPath();
+                ctxVector.arc(U6_projX, centerY, 4, 0, 2 * Math.PI);
+                ctxVector.fill();
+
+                ctxVector.font = '9px JetBrains Mono';
+                ctxVector.fillText('U6_α (0.5)', U6_projX - 20, centerY + 15);
+
+                // U6 投影向 β 轴 (U6_beta = √3/2 ≈ 0.866)
+                ctxVector.strokeStyle = 'rgba(217, 70, 239, 0.4)';
+                ctxVector.setLineDash([3, 3]);
+                ctxVector.beginPath();
+                ctxVector.moveTo(U6_X, U6_Y);
+                ctxVector.lineTo(centerX, U6_Y);
+                ctxVector.stroke();
+                ctxVector.setLineDash([]);
+
+                ctxVector.beginPath();
+                ctxVector.arc(centerX, U6_Y, 4, 0, 2 * Math.PI);
+                ctxVector.fill();
+
+                ctxVector.fillText('U6_β (0.866)', centerX - 75, U6_Y + 4);
+            } 
+            else if (currentStep === 2 || currentStep === 3) {
+                // 第二步与第三步：展示伏秒合成过程与联立计算
+
+                // 目标矢量端点
+                const vecX = centerX + v_alpha * scale;
+                const vecY = centerY - v_beta * scale;
+
+                // 绘制目标矢量 Vref
+                ctxVector.strokeStyle = '#10b981';
+                ctxVector.lineWidth = 3.5;
+                ctxVector.beginPath();
+                ctxVector.moveTo(centerX, centerY);
+                ctxVector.lineTo(vecX, vecY);
+                ctxVector.stroke();
+                drawArrowhead(ctxVector, centerX, centerY, vecX, vecY, 8, '#10b981');
+
+                ctxVector.fillStyle = '#10b981';
+                ctxVector.font = 'bold 11px JetBrains Mono';
+                ctxVector.fillText(`Vref (θ=${theta}°)`, vecX + 8, vecY - 5);
+
+                // 绘制 Vref 在 α 和 β 轴投影虚线
+                ctxVector.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+                ctxVector.setLineDash([3, 3]);
+                ctxVector.beginPath();
+                ctxVector.moveTo(vecX, vecY);
+                ctxVector.lineTo(vecX, centerY); // 投影到 α 轴
+                ctxVector.moveTo(vecX, vecY);
+                ctxVector.lineTo(centerX, vecY); // 投影到 β 轴
+                ctxVector.stroke();
+                ctxVector.setLineDash([]);
+
+                // 标出投影点
+                ctxVector.fillStyle = '#10b981';
+                ctxVector.beginPath();
+                ctxVector.arc(vecX, centerY, 4, 0, 2 * Math.PI);
+                ctxVector.arc(centerX, vecY, 4, 0, 2 * Math.PI);
+                ctxVector.fill();
+
+                ctxVector.font = '9px JetBrains Mono';
+                ctxVector.fillText(`V_α: ${v_alpha}`, vecX - 15, centerY + 15);
+                ctxVector.fillText(`V_β: ${v_beta}`, centerX - 65, vecY + 4);
+
+                // 绘制分量合成三角形：
+                // 第一分量：(tx/Ts) * U4
+                const comp1_len = maxRadius * (tx / Ts);
+                const comp1_X = centerX + comp1_len;
+                const comp1_Y = centerY;
+
+                ctxVector.strokeStyle = '#06b6d4';
+                ctxVector.lineWidth = 3;
+                ctxVector.beginPath();
+                ctxVector.moveTo(centerX, centerY);
+                ctxVector.lineTo(comp1_X, comp1_Y);
+                ctxVector.stroke();
+                drawArrowhead(ctxVector, centerX, centerY, comp1_X, comp1_Y, 6, '#06b6d4');
+
+                // 第二分量：(ty/Ts) * U6
+                const comp2_len = maxRadius * (ty / Ts);
+                const comp2_X = comp1_X + comp2_len * Math.cos(Math.PI / 3);
+                const comp2_Y = comp1_Y - comp2_len * Math.sin(Math.PI / 3);
+
+                ctxVector.strokeStyle = '#d946ef';
+                ctxVector.lineWidth = 3;
+                ctxVector.beginPath();
+                ctxVector.moveTo(comp1_X, comp1_Y);
+                ctxVector.lineTo(comp2_X, comp2_Y);
+                ctxVector.stroke();
+                drawArrowhead(ctxVector, comp1_X, comp1_Y, comp2_X, comp2_Y, 6, '#d946ef');
+
+                // 标注时间占比
+                ctxVector.fillStyle = '#06b6d4';
+                ctxVector.font = '10px JetBrains Mono';
+                ctxVector.fillText(`(tx/Ts)*U4: ${tx}`, comp1_X - 60, centerY - 8);
+
+                ctxVector.fillStyle = '#d946ef';
+                ctxVector.fillText(`(ty/Ts)*U6: ${ty}`, comp2_X - 45, comp2_Y + 20);
+            }
+        }
+
+        // 辅助绘制箭头
+        function drawArrowhead(ctx, fromX, fromY, toX, toY, size, color) {
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            const angle = Math.atan2(dy, dx);
+            
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - size * Math.cos(angle - Math.PI / 6), toY - size * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - size * Math.cos(angle + Math.PI / 6), toY - size * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 切换推导步骤逻辑
+        function setActiveStep(step) {
+            currentStep = step;
+
+            // 按钮高亮重置
+            const buttons = [stepBtn1, stepBtn2, stepBtn3];
+            const equations = [equationStep1, equationStep2, equationStep3];
+
+            buttons.forEach((btn, idx) => {
+                if (idx === step - 1) {
+                    btn.className = "px-3 py-2 text-xs font-bold rounded-lg border transition-all active:scale-95 bg-cyan-950/40 text-cyan-400 border-cyan-800/80";
+                } else {
+                    btn.className = "px-3 py-2 text-xs font-bold rounded-lg border transition-all active:scale-95 bg-gray-950 text-gray-500 border-gray-800 hover:text-gray-300";
+                }
+            });
+
+            // 公式模块可见性切换
+            equations.forEach((eq, idx) => {
+                if (idx === step - 1) {
+                    eq.classList.remove('hidden');
+                } else {
+                    eq.classList.add('hidden');
+                }
+            });
+
+            drawVectorCanvas();
+        }
+
+        // 事件监听绑定
+        stepBtn1.addEventListener('click', () => setActiveStep(1));
+        stepBtn2.addEventListener('click', () => setActiveStep(2));
+        stepBtn3.addEventListener('click', () => setActiveStep(3));
+
+        inputAngle.addEventListener('input', (e) => {
+            theta = parseInt(e.target.value);
+            updateMath();
+        });
+
+        inputMag.addEventListener('input', (e) => {
+            M = parseInt(e.target.value);
+            updateMath();
+        });
+
+        inputReload.addEventListener('input', (e) => {
+            Ts = parseInt(e.target.value);
+            updateMath();
+        });
+
+        // 首次加载初始化
+        window.onload = function() {
+            updateMath();
+        }
+    </script>
+</body>
+</html>

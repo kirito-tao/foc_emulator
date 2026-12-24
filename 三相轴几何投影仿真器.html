@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FOC定子三相轴投影几何仿真器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #0d1117;
+        }
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col">
+
+    <!-- 头部导航栏 -->
+    <header class="border-b border-gray-800 bg-gray-950 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg shadow-lg shadow-blue-500/20">
+                <i class="fa-solid fa-compass-drafting text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-wider text-blue-400">ZDHR FOC LAB</h1>
+                <p class="text-xs text-gray-500">定子三相轴投影几何仿真器 (等幅值变换)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-xs px-2 py-1 bg-gray-800 text-gray-400 rounded border border-gray-700">Q15 Standard Mode</span>
+            <span class="text-xs px-2 py-1 bg-blue-950/50 text-blue-400 rounded border border-blue-900/50">V1.0.0</span>
+        </div>
+    </header>
+
+    <!-- 主体内容区域 -->
+    <main class="flex-1 p-6 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-7xl mx-auto w-full">
+        
+        <!-- 左边控制及数据面板 (占5列) -->
+        <section class="xl:col-span-5 flex flex-col gap-6">
+            
+            <!-- 几何公式卡片 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-square-root-variable text-blue-500"></i> 几何投影数学公式
+                </h2>
+                <div class="space-y-3 text-sm text-gray-300">
+                    <div class="p-3 bg-gray-950/60 rounded-lg border border-gray-800/80 flex items-center justify-between">
+                        <span class="font-bold text-red-400">A 相轴 (0°):</span>
+                        <span class="math-font text-base">V<sub>a</sub> = V<sub>α</sub></span>
+                    </div>
+                    <div class="p-3 bg-gray-950/60 rounded-lg border border-gray-800/80 flex flex-col gap-1">
+                        <div class="flex justify-between">
+                            <span class="font-bold text-emerald-400">B 相轴 (120°):</span>
+                            <span class="math-font text-base">V<sub>b</sub> = V<sub>α</sub> cos(120°) + V<sub>β</sub> sin(120°)</span>
+                        </div>
+                        <div class="text-right text-xs text-gray-500 mt-1 border-t border-gray-900 pt-1 font-mono">
+                            化简后: V<sub>b</sub> = -0.5 × V<sub>α</sub> + (√3 / 2) × V<sub>β</sub>
+                        </div>
+                    </div>
+                    <div class="p-3 bg-gray-950/60 rounded-lg border border-gray-800/80 flex flex-col gap-1">
+                        <div class="flex justify-between">
+                            <span class="font-bold text-sky-400">C 相轴 (240°):</span>
+                            <span class="math-font text-base">V<sub>c</sub> = V<sub>α</sub> cos(240°) + V<sub>β</sub> sin(240°)</span>
+                        </div>
+                        <div class="text-right text-xs text-gray-500 mt-1 border-t border-gray-900 pt-1 font-mono">
+                            化简后: V<sub>c</sub> = -0.5 × V<sub>α</sub> - (√3 / 2) × V<sub>β</sub>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 控制调节面板 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-blue-500"></i> 输入控制面板
+                    </h2>
+                    <!-- 自动播放按钮 -->
+                    <button id="btnAutoPlay" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-2 transition-all shadow-md active:scale-95">
+                        <i class="fa-solid fa-play" id="playIcon"></i> <span id="playText">自动旋转</span>
+                    </button>
+                </div>
+
+                <!-- 极坐标调谐 -->
+                <div class="p-4 bg-gray-950/60 rounded-lg border border-gray-800 flex flex-col gap-4">
+                    <div class="text-xs font-bold text-gray-400 flex justify-between">
+                        <span>极坐标参数 (极角 & 极径)</span>
+                        <span class="text-blue-400 font-mono">Polar Mode</span>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>电角度 θ (物理角)</span>
+                            <span class="font-mono text-blue-400" id="angleVal">0°</span>
+                        </div>
+                        <input type="range" id="inputAngle" min="0" max="360" value="45" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>矢量幅值 M (Q15 满档 32767)</span>
+                            <span class="font-mono text-blue-400" id="magVal">20000</span>
+                        </div>
+                        <input type="range" id="inputMag" min="0" max="32767" value="20000" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                    </div>
+                </div>
+
+                <!-- 直角坐标调谐 -->
+                <div class="p-4 bg-gray-950/60 rounded-lg border border-gray-800 flex flex-col gap-4">
+                    <div class="text-xs font-bold text-gray-400 flex justify-between">
+                        <span>直角坐标分量 (α - β)</span>
+                        <span class="text-amber-500 font-mono">Cartesian Mode</span>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>V<sub>α</sub>分量 (水平投影)</span>
+                            <span class="font-mono text-amber-500" id="valAlpha">14142</span>
+                        </div>
+                        <input type="range" id="inputValAlpha" min="-32768" max="32767" value="14142" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span>V<sub>β</sub>分量 (垂直投影)</span>
+                            <span class="font-mono text-amber-500" id="valBeta">14142</span>
+                        </div>
+                        <input type="range" id="inputValBeta" min="-32768" max="32767" value="14142" class="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据监测看板 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
+                <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-simple text-blue-500"></i> 三相投影实时计算结果 (Q15)
+                </h2>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="p-3 bg-gray-950/80 rounded-lg border border-red-950/50 flex flex-col items-center">
+                        <span class="text-xs text-red-400 font-semibold mb-1">V<sub>a</sub> (A轴)</span>
+                        <span class="text-lg font-bold font-mono text-gray-100" id="dataVa">0</span>
+                        <span class="text-[10px] text-gray-500 mt-1" id="floatVa">0.00</span>
+                    </div>
+                    <div class="p-3 bg-gray-950/80 rounded-lg border border-emerald-950/50 flex flex-col items-center">
+                        <span class="text-xs text-emerald-400 font-semibold mb-1">V<sub>b</sub> (B轴)</span>
+                        <span class="text-lg font-bold font-mono text-gray-100" id="dataVb">0</span>
+                        <span class="text-[10px] text-gray-500 mt-1" id="floatVb">0.00</span>
+                    </div>
+                    <div class="p-3 bg-gray-950/80 rounded-lg border border-sky-950/50 flex flex-col items-center">
+                        <span class="text-xs text-sky-400 font-semibold mb-1">V<sub>c</sub> (C轴)</span>
+                        <span class="text-lg font-bold font-mono text-gray-100" id="dataVc">0</span>
+                        <span class="text-[10px] text-gray-500 mt-1" id="floatVc">0.00</span>
+                    </div>
+                </div>
+
+                <!-- 约束校验 -->
+                <div class="mt-4 p-3 bg-gray-950/60 rounded-lg border border-gray-800/80 flex items-center justify-between text-xs">
+                    <span class="text-gray-400 flex items-center gap-1">
+                        <i class="fa-solid fa-shield-halved text-blue-400"></i> 三相平衡校验:
+                    </span>
+                    <div class="flex items-center gap-2 font-mono">
+                        <span class="text-gray-400">V<sub>a</sub> + V<sub>b</sub> + V<sub>c</sub> =</span>
+                        <span class="font-bold px-1.5 py-0.5 rounded text-emerald-400 bg-emerald-950/30" id="sumVerification">0</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 右边图形展示区 (占7列) -->
+        <section class="xl:col-span-7 flex flex-col gap-6">
+            
+            <!-- 2D 矢量投影矢量图形画布 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-circle-dot text-blue-500"></i> 2D 定子轴几何投影图板
+                    </h2>
+                    <div class="flex items-center gap-4 text-xs">
+                        <span class="flex items-center gap-1 text-red-400"><i class="fa-solid fa-circle text-[8px]"></i> A轴 (0°)</span>
+                        <span class="flex items-center gap-1 text-emerald-400"><i class="fa-solid fa-circle text-[8px]"></i> B轴 (120°)</span>
+                        <span class="flex items-center gap-1 text-sky-400"><i class="fa-solid fa-circle text-[8px]"></i> C轴 (240°)</span>
+                    </div>
+                </div>
+                <div class="w-full flex justify-center bg-gray-950 rounded-xl border border-gray-800 overflow-hidden relative">
+                    <canvas id="canvasVector" class="max-w-full" width="550" height="420"></canvas>
+                    <div class="absolute bottom-3 left-3 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded px-2.5 py-1 text-[10px] text-gray-400 font-mono">
+                        双击画布或按住滑块可实时查看投影虚线
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时域三相正弦波形图 -->
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-wave-square text-blue-500"></i> 物理三相时域示波波形 (V<sub>a</sub>, V<sub>b</sub>, V<sub>c</sub>)
+                    </h2>
+                    <span class="text-[10px] text-gray-500 font-mono">120° Phase Offset Wave</span>
+                </div>
+                <div class="w-full bg-gray-950 rounded-xl border border-gray-800 overflow-hidden">
+                    <canvas id="canvasWave" class="w-full block" width="700" height="150"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="border-t border-gray-800 bg-gray-950 py-3 text-center text-xs text-gray-600">
+        ZDHR 636 ZDHR Co,.LTD. All rights reserved. 2026-06-18
+    </footer>
+
+    <!-- JS控制逻辑 -->
+    <script>
+        // DOM元素抓取
+        const canvasVector = document.getElementById('canvasVector');
+        const ctxVector = canvasVector.getContext('2d');
+        const canvasWave = document.getElementById('canvasWave');
+        const ctxWave = canvasWave.getContext('2d');
+
+        const inputAngle = document.getElementById('inputAngle');
+        const inputMag = document.getElementById('inputMag');
+        const inputValAlpha = document.getElementById('inputValAlpha');
+        const inputValBeta = document.getElementById('inputValBeta');
+
+        const angleVal = document.getElementById('angleVal');
+        const magVal = document.getElementById('magVal');
+        const valAlpha = document.getElementById('valAlpha');
+        const valBeta = document.getElementById('valBeta');
+
+        const dataVa = document.getElementById('dataVa');
+        const dataVb = document.getElementById('dataVb');
+        const dataVc = document.getElementById('dataVc');
+        const floatVa = document.getElementById('floatVa');
+        const floatVb = document.getElementById('floatVb');
+        const floatVc = document.getElementById('floatVc');
+        const sumVerification = document.getElementById('sumVerification');
+
+        const btnAutoPlay = document.getElementById('btnAutoPlay');
+        const playIcon = document.getElementById('playIcon');
+        const playText = document.getElementById('playText');
+
+        // 全局状态变量
+        let theta = 45; // 角度 (0~360)
+        let M = 20000;  // Q15 幅值
+        let v_alpha = 14142; // Q15 水平
+        let v_beta = 14142;  // Q15 垂直
+
+        let isPlaying = false;
+        let animationFrameId = null;
+
+        // 示波器历史曲线数据
+        let waveHistory = [];
+        const maxHistoryPoints = 200;
+
+        // 初始化示波器数组
+        function initWaveHistory() {
+            waveHistory = [];
+            for (let i = 0; i < maxHistoryPoints; i++) {
+                waveHistory.push({va: 0, vb: 0, vc: 0});
+            }
+        }
+
+        // 极坐标 -> 直角坐标
+        function updateFromPolar() {
+            const rad = (theta * Math.PI) / 180;
+            v_alpha = Math.round(M * Math.cos(rad));
+            v_beta = Math.round(M * Math.sin(rad));
+
+            // 更新直角滑块数值
+            inputValAlpha.value = v_alpha;
+            inputValBeta.value = v_beta;
+
+            updateLabels();
+            calculateProjections();
+            drawAll();
+        }
+
+        // 直角坐标 -> 极坐标
+        function updateFromCartesian() {
+            v_alpha = parseInt(inputValAlpha.value);
+            v_beta = parseInt(inputValBeta.value);
+
+            M = Math.round(Math.sqrt(v_alpha * v_alpha + v_beta * v_beta));
+            // 限制满幅
+            if (M > 32767) M = 32767;
+
+            let rad = Math.atan2(v_beta, v_alpha);
+            if (rad < 0) rad += 2 * Math.PI;
+            theta = Math.round((rad * 180) / Math.PI);
+
+            // 更新极坐标滑块
+            inputAngle.value = theta;
+            inputMag.value = M;
+
+            updateLabels();
+            calculateProjections();
+            drawAll();
+        }
+
+        // 更新数字标签
+        function updateLabels() {
+            angleVal.textContent = theta + '°';
+            magVal.textContent = M;
+            valAlpha.textContent = v_alpha;
+            valBeta.textContent = v_beta;
+        }
+
+        // 计算三相通道投影 (核心数学公式Q15精确实现)
+        let Va_q15 = 0, Vb_q15 = 0, Vc_q15 = 0;
+        function calculateProjections() {
+            // (1) Va = V_alpha
+            Va_q15 = v_alpha;
+
+            // (2) Vb = -0.5 * V_alpha + (√3 / 2) * V_beta
+            // √3/2 的 Q15值大约为：0.866025 * 32768 = 28378
+            const SQRT3_DIV_2 = 28378;
+            const term_b1 = - (v_alpha >> 1); // -0.5 * V_alpha 采用极速移位
+            const term_b2 = (v_beta * SQRT3_DIV_2) >> 15; // Q15乘法
+            Vb_q15 = term_b1 + term_b2;
+
+            // (3) Vc = -0.5 * V_alpha - (√3 / 2) * V_beta
+            const term_c1 = - (v_alpha >> 1);
+            const term_c2 = (v_beta * SQRT3_DIV_2) >> 15;
+            Vc_q15 = term_c1 - term_c2;
+
+            // 限制在 Q15 范围限制内
+            Va_q15 = Math.max(-32768, Math.min(32767, Va_q15));
+            Vb_q15 = Math.max(-32768, Math.min(32767, Vb_q15));
+            Vc_q15 = Math.max(-32768, Math.min(32767, Vc_q15));
+
+            // 更新UI看板
+            dataVa.textContent = Va_q15;
+            dataVb.textContent = Vb_q15;
+            dataVc.textContent = Vc_q15;
+
+            // 归一化浮点显示
+            floatVa.textContent = (Va_q15 / 32768).toFixed(2);
+            floatVb.textContent = (Vb_q15 / 32768).toFixed(2);
+            floatVc.textContent = (Vc_q15 / 32768).toFixed(2);
+
+            // 三相之和闭环校验（三相对称正弦波之和恒为0）
+            let sum = Va_q15 + Vb_q15 + Vc_q15;
+            sumVerification.textContent = sum;
+            if (Math.abs(sum) <= 5) { // 考虑微小定点取整舍入差
+                sumVerification.className = "font-bold px-1.5 py-0.5 rounded text-emerald-400 bg-emerald-950/30";
+            } else {
+                sumVerification.className = "font-bold px-1.5 py-0.5 rounded text-rose-400 bg-rose-950/30";
+            }
+
+            // 压入示波器历史记录
+            waveHistory.shift();
+            waveHistory.push({va: Va_q15, vb: Vb_q15, vc: Vc_q15});
+        }
+
+        // 画布绘制核心
+        function drawAll() {
+            drawVectorCanvas();
+            drawWaveCanvas();
+        }
+
+        // 绘制 2D 极平面几何投影
+        function drawVectorCanvas() {
+            const width = canvasVector.width;
+            const height = canvasVector.height;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            
+            // 设定物理轴缩放半径
+            const maxRadius = 160; 
+            const scale = maxRadius / 32768; // Q15 到 Canvas 像素缩放比例
+
+            ctxVector.clearRect(0, 0, width, height);
+
+            // 1. 绘制网格背景
+            ctxVector.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+            ctxVector.lineWidth = 1;
+            // 绘制同心圆 (表示 Q15 幅值边界)
+            [0.25, 0.5, 0.75, 1.0].forEach(ratio => {
+                ctxVector.beginPath();
+                ctxVector.arc(centerX, centerY, maxRadius * ratio, 0, 2 * Math.PI);
+                ctxVector.stroke();
+                
+                // 标注同心幅值系数
+                ctxVector.fillStyle = 'rgba(100, 116, 139, 0.5)';
+                ctxVector.font = '9px JetBrains Mono';
+                ctxVector.fillText((32768 * ratio).toFixed(0), centerX + maxRadius * ratio + 4, centerY - 4);
+            });
+
+            // 2. 绘制静止正交 α 轴与 β 轴
+            ctxVector.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+            ctxVector.lineWidth = 1;
+            // α 轴
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX - maxRadius - 20, centerY);
+            ctxVector.lineTo(centerX + maxRadius + 20, centerY);
+            ctxVector.stroke();
+            // β 轴
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY - maxRadius - 20);
+            ctxVector.lineTo(centerX, centerY + maxRadius + 20);
+            ctxVector.stroke();
+
+            // 轴名称标注
+            ctxVector.fillStyle = 'rgba(148, 163, 184, 0.6)';
+            ctxVector.font = '12px JetBrains Mono';
+            ctxVector.fillText('α (A)', centerX + maxRadius + 25, centerY + 4);
+            ctxVector.fillText('β', centerX - 4, centerY - maxRadius - 25);
+
+            // 3. 绘制三相物理主轴（互差120°）
+            const axes = [
+                { angle: 0, color: 'rgba(239, 68, 68, 0.8)', name: 'A-axis (0°)' },     // A轴：0度
+                { angle: 120, color: 'rgba(16, 185, 129, 0.8)', name: 'B-axis (120°)' }, // B轴：120度
+                { angle: 240, color: 'rgba(14, 165, 233, 0.8)', name: 'C-axis (240°)' }  // C轴：240度
+            ];
+
+            axes.forEach(axis => {
+                const rad = (axis.angle * Math.PI) / 180;
+                const endX = centerX + maxRadius * Math.cos(rad);
+                const endY = centerY - maxRadius * Math.sin(rad); // 屏幕坐标Y轴向下，需取负
+
+                ctxVector.strokeStyle = axis.color;
+                ctxVector.lineWidth = 1.5;
+                ctxVector.beginPath();
+                ctxVector.moveTo(centerX, centerY);
+                ctxVector.lineTo(endX, endY);
+                ctxVector.stroke();
+
+                // 绘制虚线箭头帽子
+                drawArrowhead(ctxVector, centerX, centerY, endX, endY, 6, axis.color);
+
+                // 轴文字标签
+                ctxVector.fillStyle = axis.color;
+                ctxVector.font = '10px JetBrains Mono';
+                ctxVector.fillText(axis.name, endX + 8 * Math.cos(rad) - 20, endY - 8 * Math.sin(rad) + 4);
+            });
+
+            // 4. 计算合成电压矢量像素端点坐标
+            const vecX = centerX + v_alpha * scale;
+            const vecY = centerY - v_beta * scale;
+
+            // 5. 绘制投影到 A, B, C 三轴的垂线并画出在各轴上的投影点
+            axes.forEach((axis, index) => {
+                const rad = (axis.angle * Math.PI) / 180;
+                const cosVal = Math.cos(rad);
+                const sinVal = Math.sin(rad);
+
+                // 投影后的长度 (标量)
+                let projLen = 0;
+                if (index === 0) projLen = Va_q15 * scale;
+                else if (index === 1) projLen = Vb_q15 * scale;
+                else if (index === 2) projLen = Vc_q15 * scale;
+
+                // 投影轴端点坐标
+                const projX = centerX + projLen * cosVal;
+                const projY = centerY - projLen * sinVal;
+
+                // 绘制投影辅助虚线
+                ctxVector.strokeStyle = axis.color.replace('0.8', '0.35');
+                ctxVector.lineWidth = 1;
+                ctxVector.setLineDash([3, 3]);
+                ctxVector.beginPath();
+                ctxVector.moveTo(vecX, vecY);
+                ctxVector.lineTo(projX, projY);
+                ctxVector.stroke();
+                ctxVector.setLineDash([]); // 还原实线
+
+                // 绘制各相轴上的实部投影线（彩色加粗线）
+                ctxVector.strokeStyle = axis.color;
+                ctxVector.lineWidth = 3.5;
+                ctxVector.beginPath();
+                ctxVector.moveTo(centerX, centerY);
+                ctxVector.lineTo(projX, projY);
+                ctxVector.stroke();
+
+                // 在投影端点绘制圆圈
+                ctxVector.fillStyle = axis.color;
+                ctxVector.beginPath();
+                ctxVector.arc(projX, projY, 4, 0, 2 * Math.PI);
+                ctxVector.fill();
+            });
+
+            // 6. 绘制合成电压矢量 V_ref (加粗红/橙色大箭头)
+            ctxVector.strokeStyle = '#f59e0b'; // 金黄色
+            ctxVector.lineWidth = 3.5;
+            ctxVector.beginPath();
+            ctxVector.moveTo(centerX, centerY);
+            ctxVector.lineTo(vecX, vecY);
+            ctxVector.stroke();
+
+            // 绘制带高亮的合成矢量端点圆心
+            ctxVector.fillStyle = '#ffffff';
+            ctxVector.strokeStyle = '#f59e0b';
+            ctxVector.lineWidth = 2;
+            ctxVector.beginPath();
+            ctxVector.arc(vecX, vecY, 5, 0, 2 * Math.PI);
+            ctxVector.fill();
+            ctxVector.stroke();
+
+            // 绘制合成矢量箭头帽子
+            drawArrowhead(ctxVector, centerX, centerY, vecX, vecY, 8, '#f59e0b');
+
+            // 7. 在画布中央显示合成矢量数值
+            ctxVector.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctxVector.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+            ctxVector.lineWidth = 1;
+            ctxVector.beginPath();
+            ctxVector.roundRect(15, 15, 170, 75, 6);
+            ctxVector.fill();
+            ctxVector.stroke();
+
+            ctxVector.fillStyle = '#ffffff';
+            ctxVector.font = '11px JetBrains Mono';
+            ctxVector.fillText(`V_ref (幅值): ${M}`, 25, 35);
+            ctxVector.fillText(`Angle (电角): ${theta}°`, 25, 52);
+            ctxVector.fillStyle = '#f59e0b';
+            ctxVector.fillText(`V_α: ${v_alpha} | V_β: ${v_beta}`, 25, 70);
+        }
+
+        // 辅助绘制箭头帽子
+        function drawArrowhead(ctx, fromX, fromY, toX, toY, size, color) {
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            const angle = Math.atan2(dy, dx);
+            
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - size * Math.cos(angle - Math.PI / 6), toY - size * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - size * Math.cos(angle + Math.PI / 6), toY - size * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 绘制三相示波器时域波形
+        function drawWaveCanvas() {
+            const width = canvasWave.width;
+            const height = canvasWave.height;
+            const centerY = height / 2;
+
+            ctxWave.clearRect(0, 0, width, height);
+
+            // 1. 绘制中线和背景横网格
+            ctxWave.strokeStyle = 'rgba(30, 41, 59, 0.3)';
+            ctxWave.lineWidth = 1;
+            ctxWave.beginPath();
+            ctxWave.moveTo(0, centerY);
+            ctxWave.lineTo(width, centerY);
+            ctxWave.stroke();
+
+            ctxWave.beginPath();
+            ctxWave.moveTo(0, centerY - 45);
+            ctxWave.lineTo(width, centerY - 45);
+            ctxWave.moveTo(0, centerY + 45);
+            ctxWave.lineTo(width, centerY + 45);
+            ctxWave.stroke();
+
+            // 2. 分别绘制 A, B, C 三相历史时域波形
+            const colors = {
+                va: 'rgba(239, 68, 68, 0.85)',  // 红色
+                vb: 'rgba(16, 185, 129, 0.85)', // 绿色
+                vc: 'rgba(14, 165, 233, 0.85)'  // 蓝色
+            };
+
+            const waveScale = centerY / 32768 * 0.85; // 将 Q15 映射到波形振幅
+
+            ['va', 'vb', 'vc'].forEach(phase => {
+                ctxWave.strokeStyle = colors[phase];
+                ctxWave.lineWidth = 2;
+                ctxWave.beginPath();
+
+                for (let i = 0; i < maxHistoryPoints; i++) {
+                    const x = (width / (maxHistoryPoints - 1)) * i;
+                    const val = waveHistory[i][phase];
+                    const y = centerY - val * waveScale;
+
+                    if (i === 0) {
+                        ctxWave.moveTo(x, y);
+                    } else {
+                        ctxWave.lineTo(x, y);
+                    }
+                }
+                ctxWave.stroke();
+            });
+
+            // 3. 在波形最右端(当前位置)标注小圆点指示器
+            const lastData = waveHistory[maxHistoryPoints - 1];
+            const lastX = width;
+            ['va', 'vb', 'vc'].forEach(phase => {
+                ctxWave.fillStyle = colors[phase];
+                ctxWave.beginPath();
+                ctxWave.arc(lastX - 2, centerY - lastData[phase] * waveScale, 4, 0, 2 * Math.PI);
+                ctxWave.fill();
+            });
+        }
+
+        // 极坐标滑块事件监听
+        inputAngle.addEventListener('input', (e) => {
+            theta = parseInt(e.target.value);
+            updateFromPolar();
+        });
+
+        inputMag.addEventListener('input', (e) => {
+            M = parseInt(e.target.value);
+            updateFromPolar();
+        });
+
+        // 直角分量滑块监听
+        inputValAlpha.addEventListener('input', updateFromCartesian);
+        inputValBeta.addEventListener('input', updateFromCartesian);
+
+        // 自动旋转播放控制
+        function autoRotateLoop() {
+            if (!isPlaying) return;
+
+            theta += 1;
+            if (theta >= 360) {
+                theta = 0;
+            }
+            inputAngle.value = theta;
+            updateFromPolar();
+
+            animationFrameId = requestAnimationFrame(autoRotateLoop);
+        }
+
+        btnAutoPlay.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                playIcon.className = "fa-solid fa-pause";
+                playText.textContent = "停止旋转";
+                btnAutoPlay.className = "px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-500 text-white flex items-center gap-2 transition-all shadow-md active:scale-95";
+                autoRotateLoop();
+            } else {
+                playIcon.className = "fa-solid fa-play";
+                playText.textContent = "自动旋转";
+                btnAutoPlay.className = "px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-2 transition-all shadow-md active:scale-95";
+                cancelAnimationFrame(animationFrameId);
+            }
+        });
+
+        // 页面首次装载初始化
+        window.onload = function() {
+            initWaveHistory();
+            updateFromPolar(); // 默认45度/20000幅值开始
+        }
+    </script>
+</body>
+</html>
